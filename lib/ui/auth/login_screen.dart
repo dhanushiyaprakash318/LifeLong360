@@ -4,7 +4,7 @@ import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
-import '../dashboard/home_screen.dart';
+import '../../screens/home_dashboard_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -86,7 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
-                                    builder: (_) => const HomeScreen()),
+                                    builder: (_) => const HomeDashboardScreen()),
                               );
                             } else if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(

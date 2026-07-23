@@ -49,11 +49,11 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'PLACEHOLDER_ANDROID_API_KEY',
-    appId: '1:1234567890:android:abcdef',
-    messagingSenderId: '1234567890',
-    projectId: 'lifeline360-placeholder',
-    storageBucket: 'lifeline360-placeholder.appspot.com',
+    apiKey: 'AIzaSyDa-O3VHePAylbKCCbJc2eVWRxnZP3rxRM',
+    appId: '1:245414959539:android:f79d84ee6cc8d1fcc2d3c6',
+    messagingSenderId: '245414959539',
+    projectId: 'lifeline360-669f9',
+    storageBucket: 'lifeline360-669f9.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

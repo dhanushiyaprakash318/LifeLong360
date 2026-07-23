@@ -1,127 +1,183 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-class UserProfile {
-  final String uid;
+class EmergencyContact {
   final String name;
-  final String email;
   final String phone;
+  final String relation;
+
+  EmergencyContact({required this.name, required this.phone, required this.relation});
+
+  Map<String, dynamic> toJson() => {'name': name, 'phone': phone, 'relation': relation};
+
+  factory EmergencyContact.fromJson(Map<String, dynamic> json) => EmergencyContact(
+        name: json['name'] ?? '', phone: json['phone'] ?? '', relation: json['relation'] ?? '');
+}
+
+class UserProfile {
+  final String name;
+  final int age;
   final String bloodGroup;
   final String allergies;
-  final String medicalConditions;
+  final String conditions;
   final String medications;
-  final int age;
+  final List<EmergencyContact> contacts;
+
+  // Compatibility fields for Firestore/AuthProvider/CaregiverHub
+  final String uid;
+  final String email;
+  final String phone;
   final String homeAddress;
   final String photoUrl;
-  final DateTime? createdAt;
+  final String? createdAt;
+  final bool isEmergency;
   final int batteryLevel;
+  final DateTime? lastActive;
   final double latitude;
   final double longitude;
-  final bool isEmergency;
-  final DateTime? lastActive;
 
   UserProfile({
-    required this.uid,
     required this.name,
-    required this.email,
-    required this.phone,
-    this.bloodGroup = '',
-    this.allergies = '',
-    this.medicalConditions = '',
-    this.medications = '',
-    this.age = 0,
+    required this.age,
+    required this.bloodGroup,
+    required this.allergies,
+    String? conditions,
+    String? medicalConditions,
+    required this.medications,
+    this.contacts = const [],
+    this.uid = '',
+    this.email = '',
+    this.phone = '',
     this.homeAddress = '',
     this.photoUrl = '',
     this.createdAt,
+    this.isEmergency = false,
     this.batteryLevel = 100,
+    this.lastActive,
     this.latitude = 0.0,
     this.longitude = 0.0,
-    this.isEmergency = false,
-    this.lastActive,
-  });
+  }) : conditions = conditions ?? medicalConditions ?? '';
 
-  factory UserProfile.fromMap(Map<String, dynamic> data, String documentId) {
-    return UserProfile(
-      uid: documentId,
-      name: data['name'] ?? '',
-      email: data['email'] ?? '',
-      phone: data['phone'] ?? '',
-      bloodGroup: data['bloodGroup'] ?? '',
-      allergies: data['allergies'] ?? '',
-      medicalConditions: data['medicalConditions'] ?? '',
-      medications: data['medications'] ?? '',
-      age: (data['age'] ?? 0) as int,
-      homeAddress: data['homeAddress'] ?? '',
-      photoUrl: data['photoUrl'] ?? '',
-      createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
-      batteryLevel: (data['batteryLevel'] ?? 100) as int,
-      latitude: (data['latitude'] ?? 0.0) as double,
-      longitude: (data['longitude'] ?? 0.0) as double,
-      isEmergency: data['isEmergency'] ?? false,
-      lastActive: (data['lastActive'] as Timestamp?)?.toDate(),
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      'name': name,
-      'email': email,
-      'phone': phone,
-      'bloodGroup': bloodGroup,
-      'allergies': allergies,
-      'medicalConditions': medicalConditions,
-      'medications': medications,
-      'age': age,
-      'homeAddress': homeAddress,
-      'photoUrl': photoUrl,
-      'createdAt': createdAt != null
-          ? Timestamp.fromDate(createdAt!)
-          : FieldValue.serverTimestamp(),
-      'batteryLevel': batteryLevel,
-      'latitude': latitude,
-      'longitude': longitude,
-      'isEmergency': isEmergency,
-      'lastActive': lastActive != null
-          ? Timestamp.fromDate(lastActive!)
-          : null,
-    };
-  }
+  String get medicalConditions => conditions;
 
   UserProfile copyWith({
     String? name,
-    String? email,
-    String? phone,
+    int? age,
     String? bloodGroup,
     String? allergies,
+    String? conditions,
     String? medicalConditions,
     String? medications,
-    int? age,
+    List<EmergencyContact>? contacts,
+    String? uid,
+    String? email,
+    String? phone,
     String? homeAddress,
     String? photoUrl,
-    DateTime? createdAt,
+    String? createdAt,
+    bool? isEmergency,
     int? batteryLevel,
+    DateTime? lastActive,
     double? latitude,
     double? longitude,
-    bool? isEmergency,
-    DateTime? lastActive,
   }) {
     return UserProfile(
-      uid: uid,
       name: name ?? this.name,
-      email: email ?? this.email,
-      phone: phone ?? this.phone,
+      age: age ?? this.age,
       bloodGroup: bloodGroup ?? this.bloodGroup,
       allergies: allergies ?? this.allergies,
-      medicalConditions: medicalConditions ?? this.medicalConditions,
+      conditions: conditions ?? medicalConditions ?? this.conditions,
       medications: medications ?? this.medications,
-      age: age ?? this.age,
+      contacts: contacts ?? this.contacts,
+      uid: uid ?? this.uid,
+      email: email ?? this.email,
+      phone: phone ?? this.phone,
       homeAddress: homeAddress ?? this.homeAddress,
       photoUrl: photoUrl ?? this.photoUrl,
       createdAt: createdAt ?? this.createdAt,
+      isEmergency: isEmergency ?? this.isEmergency,
       batteryLevel: batteryLevel ?? this.batteryLevel,
+      lastActive: lastActive ?? this.lastActive,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
-      isEmergency: isEmergency ?? this.isEmergency,
-      lastActive: lastActive ?? this.lastActive,
     );
   }
+
+  Map<String, dynamic> toMap() => {
+        'name': name,
+        'age': age,
+        'bloodGroup': bloodGroup,
+        'allergies': allergies,
+        'medicalConditions': conditions,
+        'medications': medications,
+        'contacts': contacts.map((c) => c.toJson()).toList(),
+        'uid': uid,
+        'email': email,
+        'phone': phone,
+        'homeAddress': homeAddress,
+        'photoUrl': photoUrl,
+        'createdAt': createdAt,
+        'isEmergency': isEmergency,
+        'batteryLevel': batteryLevel,
+        'lastActive': lastActive?.toIso8601String(),
+        'latitude': latitude,
+        'longitude': longitude,
+      };
+
+  Map<String, dynamic> toJson() => toMap();
+
+  factory UserProfile.fromMap(Map<String, dynamic> map, String docId) => UserProfile(
+        uid: docId,
+        name: map['name'] ?? '',
+        age: map['age'] ?? 0,
+        bloodGroup: map['bloodGroup'] ?? '',
+        allergies: map['allergies'] ?? '',
+        conditions: map['medicalConditions'] ?? map['conditions'] ?? '',
+        medications: map['medications'] ?? '',
+        contacts: (map['contacts'] as List<dynamic>? ?? [])
+            .map((c) => EmergencyContact.fromJson(c as Map<String, dynamic>))
+            .toList(),
+        email: map['email'] ?? '',
+        phone: map['phone'] ?? '',
+        homeAddress: map['homeAddress'] ?? '',
+        photoUrl: map['photoUrl'] ?? '',
+        createdAt: _parseTimestampToString(map['createdAt']),
+        isEmergency: map['isEmergency'] ?? false,
+        batteryLevel: map['batteryLevel'] ?? 100,
+        lastActive: _parseTimestamp(map['lastActive']),
+        latitude: (map['latitude'] as num?)?.toDouble() ?? 0.0,
+        longitude: (map['longitude'] as num?)?.toDouble() ?? 0.0,
+      );
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) =>
+      UserProfile.fromMap(json, json['uid'] ?? '');
+
+  static UserProfile empty() => UserProfile(
+        name: '',
+        age: 0,
+        bloodGroup: '',
+        allergies: '',
+        conditions: '',
+        medications: '',
+        contacts: [],
+        uid: '',
+        email: '',
+        phone: '',
+        homeAddress: '',
+        photoUrl: '',
+      );
+}
+
+/// Safely converts a Firestore Timestamp, String, or null → DateTime?
+DateTime? _parseTimestamp(dynamic value) {
+  if (value == null) return null;
+  if (value is Timestamp) return value.toDate();
+  if (value is String) return DateTime.tryParse(value);
+  return null;
+}
+
+/// Safely converts a Firestore Timestamp, String, or null → String?
+String? _parseTimestampToString(dynamic value) {
+  if (value == null) return null;
+  if (value is Timestamp) return value.toDate().toIso8601String();
+  return value.toString();
 }

@@ -6,7 +6,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../providers/auth_provider.dart';
-import '../dashboard/home_screen.dart';
+import '../../screens/home_dashboard_screen.dart';
 
 class OnboardingWizardScreen extends StatefulWidget {
   const OnboardingWizardScreen({super.key});
@@ -117,7 +117,7 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
   void _finishOnboarding() {
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      MaterialPageRoute(builder: (_) => const HomeDashboardScreen()),
       (route) => false,
     );
   }

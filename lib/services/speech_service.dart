@@ -19,16 +19,25 @@ class SpeechService {
       bool ready = await initialize();
       if (!ready) return;
     }
-    await _speech.listen(
-      onResult: (result) {
-        onResult(result.recognizedWords);
-      },
-      listenFor: const Duration(seconds: 30),
-      pauseFor: const Duration(seconds: 5),
-      partialResults: true,
-      cancelOnError: true,
-      listenMode: stt.ListenMode.confirmation,
-    );
+    try {
+      await _speech.listen(
+        onResult: (result) {
+          if (result.recognizedWords.isNotEmpty) {
+            onResult(result.recognizedWords);
+          }
+        },
+        listenOptions: stt.SpeechListenOptions(
+          listenMode: stt.ListenMode.confirmation,
+          cancelOnError: true,
+          partialResults: true,
+        ),
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 5),
+      );
+    } catch (e) {
+      debugPrint('SpeechService listen error: $e');
+      _isInitialized = false;
+    }
   }
 
   Future<void> stopListening() async {

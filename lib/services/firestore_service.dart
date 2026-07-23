@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../models/user_profile.dart';
+import '../models/user_profile.dart' hide EmergencyContact;
 import '../models/contact.dart';
 import '../models/incident_log.dart';
 

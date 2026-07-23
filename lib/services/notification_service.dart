@@ -13,6 +13,7 @@ class NotificationService {
   bool _initialized = false;
 
   Future<void> initialize() async {
+    if (kIsWeb) return; // flutter_local_notifications not supported on web
     if (_initialized) return;
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosInit = DarwinInitializationSettings(
@@ -32,6 +33,7 @@ class NotificationService {
     required double lng,
     required String address,
   }) async {
+    if (kIsWeb) return;
     await initialize();
 
     const androidDetails = AndroidNotificationDetails(
@@ -72,6 +74,7 @@ class NotificationService {
   }
 
   Future<void> showCountdownNotification(int secondsLeft) async {
+    if (kIsWeb) return;
     await initialize();
 
     const androidDetails = AndroidNotificationDetails(
@@ -98,6 +101,8 @@ class NotificationService {
   }
 
   Future<void> cancelAll() async {
+    if (kIsWeb) return;
+    if (!_initialized) return;
     await _plugin.cancelAll();
   }
 }

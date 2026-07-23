@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
@@ -9,7 +10,7 @@ import '../services/notification_service.dart';
 import '../services/firestore_service.dart';
 import '../models/incident_log.dart';
 import '../models/contact.dart';
-import '../models/user_profile.dart';
+import '../models/user_profile.dart' hide EmergencyContact;
 
 enum SosState { idle, countdown, active, cancelled }
 
@@ -124,20 +125,24 @@ class SosProvider extends ChangeNotifier {
       _lat = position.latitude;
       _lng = position.longitude;
 
-      // Reverse geocode
-      try {
-        final placemarks =
-            await placemarkFromCoordinates(_lat!, _lng!);
-        if (placemarks.isNotEmpty) {
-          final p = placemarks.first;
-          _address = [
-            p.name,
-            p.street,
-            p.subLocality,
-            p.locality,
-          ].where((e) => e != null && e!.isNotEmpty).join(', ');
+      // Reverse geocode — not supported on web
+      if (!kIsWeb) {
+        try {
+          final placemarks =
+              await placemarkFromCoordinates(_lat!, _lng!);
+          if (placemarks.isNotEmpty) {
+            final p = placemarks.first;
+            _address = [
+              p.name,
+              p.street,
+              p.subLocality,
+              p.locality,
+            ].where((e) => e != null && e.isNotEmpty).join(', ');
+          }
+        } catch (_) {
+          _address = 'Lat: ${_lat!.toStringAsFixed(4)}, Lng: ${_lng!.toStringAsFixed(4)}';
         }
-      } catch (_) {
+      } else {
         _address = 'Lat: ${_lat!.toStringAsFixed(4)}, Lng: ${_lng!.toStringAsFixed(4)}';
       }
       notifyListeners();
@@ -148,6 +153,8 @@ class SosProvider extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Location error during SOS: $e');
+      // Even without location, proceed to alert state
+      notifyListeners();
     }
   }
 
@@ -164,7 +171,10 @@ class SosProvider extends ChangeNotifier {
     required String uid,
     required UserProfile profile,
   }) async {
-    if (_state != SosState.active || _lat == null) return;
+    if (_state != SosState.active) return;
+    // Use 0,0 as fallback if location unavailable
+    final lat = _lat ?? 0.0;
+    final lng = _lng ?? 0.0;
 
     // Load contacts
     _contactsNotified = await _firestoreService.getContacts(uid);
@@ -177,18 +187,18 @@ class SosProvider extends ChangeNotifier {
     // Send notification
     await _notificationService.showSosNotification(
       userName: profile.name,
-      lat: _lat!,
-      lng: _lng!,
-      address: _address,
+      lat: lat,
+      lng: lng,
+      address: _address.isNotEmpty ? _address : 'Location unavailable',
     );
 
     // Send SMS to each contact
     await _smsService.sendSosAlerts(
       contacts: _contactsNotified,
       userName: profile.name,
-      lat: _lat!,
-      lng: _lng!,
-      address: _address,
+      lat: lat,
+      lng: lng,
+      address: _address.isNotEmpty ? _address : 'Location unavailable',
       bloodGroup: profile.bloodGroup,
       medicalConditions: profile.medicalConditions,
     );
@@ -197,9 +207,9 @@ class SosProvider extends ChangeNotifier {
     final incident = IncidentLog(
       id: '',
       timestamp: _sosStartTime ?? DateTime.now(),
-      latitude: _lat!,
-      longitude: _lng!,
-      address: _address,
+      latitude: lat,
+      longitude: lng,
+      address: _address.isNotEmpty ? _address : 'Location unavailable',
       triggerType: _triggerType,
       responseTimeSeconds: responseTime,
       contactsNotified:
