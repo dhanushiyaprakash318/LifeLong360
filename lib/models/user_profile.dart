@@ -58,6 +58,8 @@ class UserProfile {
   }) : conditions = conditions ?? medicalConditions ?? '';
 
   String get medicalConditions => conditions;
+  String get emergencyContactName => contacts.isNotEmpty ? contacts.first.name : 'Primary Relative';
+  String get emergencyPhone => contacts.isNotEmpty ? contacts.first.phone : (phone.isNotEmpty ? phone : 'Not specified');
 
   UserProfile copyWith({
     String? name,

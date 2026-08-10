@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/user_profile.dart';
+import 'sms_service.dart';
 
-/// Opens the device's native SMS composer per contact (pre-filled) —
-/// true silent sending needs a backend (Cloud Functions + Twilio).
 class AlertService {
+  final SmsService _smsService = SmsService();
+
   Future<bool> sendWhatsAppAlert({required String phone, required String message}) async {
     final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
     final uri = Uri.parse('https://api.whatsapp.com/send?phone=$cleanPhone&text=${Uri.encodeComponent(message)}');
@@ -14,14 +16,35 @@ class AlertService {
   }
 
   Future<bool> sendSmsAlert({required String phone, required String message}) async {
-    final uri = Uri(scheme: 'sms', path: phone, queryParameters: {'body': message});
-    if (await canLaunchUrl(uri)) return launchUrl(uri);
-    return false;
+    await _smsService.sendDirectSms(phone, message);
+    return true;
+  }
+
+  Future<bool> makeEmergencyCall(String phone, {String? locationMessage}) async {
+    if (phone.trim().isEmpty) return false;
+    final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
+
+    // Send location SMS before launching dialer so recipient receives text when call arrives
+    if (locationMessage != null && locationMessage.isNotEmpty) {
+      try {
+        await _smsService.sendDirectSms(cleanPhone, locationMessage);
+      } catch (e) {
+        debugPrint('SMS send error before call: $e');
+      }
+    }
+
+    final uri = Uri.parse('tel:$cleanPhone');
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('Error launching dialer for $cleanPhone: $e');
+      return false;
+    }
   }
 
   Future<void> alertAllContacts({required List<EmergencyContact> contacts, required String message}) async {
     for (final contact in contacts) {
-      await sendSmsAlert(phone: contact.phone, message: message);
+      await _smsService.sendDirectSms(contact.phone, message);
     }
   }
 

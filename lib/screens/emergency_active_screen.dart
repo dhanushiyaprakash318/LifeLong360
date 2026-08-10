@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../models/incident.dart';
 import '../models/user_profile.dart';
 import '../services/alert_service.dart';
@@ -9,8 +10,10 @@ import '../services/location_service.dart';
 import '../services/storage_service.dart';
 import '../services/hospital_service.dart';
 import '../services/maps_service.dart';
+import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
+import 'cpr_assistant_screen.dart';
 
 enum _StepState { pending, running, done, failed }
 
@@ -35,6 +38,7 @@ class _EmergencyActiveScreenState extends State<EmergencyActiveScreen> {
   final MapController _mapController = MapController();
   List<Hospital> _hospitals = [];
   bool _isLoadingHospitals = false;
+  List<EmergencyContact> _activeContacts = [];
 
   final Map<String, _StepState> _steps = {
     'location': _StepState.pending,
@@ -45,10 +49,36 @@ class _EmergencyActiveScreenState extends State<EmergencyActiveScreen> {
   @override
   void initState() {
     super.initState();
+    _activeContacts = List.from(widget.profile.contacts);
     _run();
   }
 
   Future<void> _run() async {
+    // 0. Pre-fetch contacts immediately so Call Contact button shows on screen right away
+    if (_activeContacts.isEmpty) {
+      try {
+        final localProfile = await _storage.loadProfile();
+        if (localProfile != null && localProfile.contacts.isNotEmpty) {
+          setState(() {
+            _activeContacts = List.from(localProfile.contacts);
+          });
+        }
+      } catch (_) {}
+    }
+    if (_activeContacts.isEmpty) {
+      try {
+        final currentUid = FirebaseAuth.instance.currentUser?.uid ?? widget.profile.uid;
+        if (currentUid.isNotEmpty) {
+          final fetched = await FirestoreService().getContacts(currentUid);
+          if (fetched.isNotEmpty) {
+            setState(() {
+              _activeContacts = fetched.map((c) => EmergencyContact(name: c.name, phone: c.phone, relation: c.relation)).toList();
+            });
+          }
+        }
+      } catch (_) {}
+    }
+
     setState(() => _steps['location'] = _StepState.running);
     final pos = await _locationService.getCurrentPosition();
     setState(() {
@@ -59,6 +89,17 @@ class _EmergencyActiveScreenState extends State<EmergencyActiveScreen> {
     if (pos != null) {
       _mapController.move(LatLng(pos.latitude, pos.longitude), 15);
       _fetchHospitals(pos.latitude, pos.longitude);
+
+      try {
+        final updatedProfile = widget.profile.copyWith(
+          isEmergency: true,
+          latitude: pos.latitude,
+          longitude: pos.longitude,
+        );
+        await FirestoreService().updateUserProfile(updatedProfile);
+      } catch (e) {
+        debugPrint('Error updating live location in Firestore: $e');
+      }
     }
 
     setState(() => _steps['summary'] = _StepState.running);
@@ -69,16 +110,20 @@ class _EmergencyActiveScreenState extends State<EmergencyActiveScreen> {
     });
 
     setState(() => _steps['alerts'] = _StepState.running);
-    if (widget.profile.contacts.isNotEmpty) {
+    if (_activeContacts.isNotEmpty) {
       final message = _alertService.buildAlertMessage(
         profile: widget.profile, emergencyType: _labelFor(widget.emergencyType),
         lat: pos?.latitude, lng: pos?.longitude, time: DateTime.now(),
       );
-      await _alertService.alertAllContacts(contacts: widget.profile.contacts, message: message);
       setState(() {
         _contactsAlerted = true;
         _steps['alerts'] = _StepState.done;
       });
+      await _alertService.alertAllContacts(contacts: _activeContacts, message: message);
+      final primaryPhone = _activeContacts.first.phone;
+      if (primaryPhone.isNotEmpty) {
+        await _alertService.makeEmergencyCall(primaryPhone, locationMessage: message);
+      }
     } else {
       setState(() => _steps['alerts'] = _StepState.failed);
     }
@@ -269,12 +314,63 @@ class _EmergencyActiveScreenState extends State<EmergencyActiveScreen> {
                   ),
                 ]),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  if (_activeContacts.isNotEmpty)
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.amberInfo),
+                        onPressed: () {
+                          final msg = _alertService.buildAlertMessage(
+                            profile: widget.profile,
+                            emergencyType: _labelFor(widget.emergencyType),
+                            lat: _position?.latitude,
+                            lng: _position?.longitude,
+                            time: DateTime.now(),
+                          );
+                          _alertService.makeEmergencyCall(_activeContacts.first.phone, locationMessage: msg);
+                        },
+                        icon: const Icon(Icons.phone_in_talk, color: Colors.black),
+                        label: Text('Call ${_activeContacts.first.name}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  if (_activeContacts.isNotEmpty) const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+                      onPressed: () => _alertService.makeEmergencyCall('112'),
+                      icon: const Icon(Icons.emergency, color: Colors.white),
+                      label: const Text('Call 112', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
+                child: ElevatedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CprAssistantScreen(initialTopicId: 'cpr_cardiac')),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.safe,
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  icon: const Icon(Icons.record_voice_over, color: Colors.black),
+                  label: const Text('Launch Spoken CPR & First-Aid Assistant',
+                      style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 14)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
                   onPressed: _markResolved,
-                  child: const Padding(padding: EdgeInsets.symmetric(vertical: 4), child: Text('Mark as resolved')),
+                  style: OutlinedButton.styleFrom(side: const BorderSide(color: AppColors.textMuted)),
+                  child: const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Mark as resolved', style: TextStyle(color: Colors.white))),
                 ),
               ),
             ],

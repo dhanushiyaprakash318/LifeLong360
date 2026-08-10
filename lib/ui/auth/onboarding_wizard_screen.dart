@@ -27,6 +27,7 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
   bool _camGranted = false;
   bool _micGranted = false;
   bool _sensorGranted = false;
+  bool _smsGranted = false;
 
   @override
   void initState() {
@@ -40,6 +41,7 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
     _camGranted = await Permission.camera.isGranted;
     _micGranted = await Permission.microphone.isGranted;
     _sensorGranted = await Permission.sensors.isGranted;
+    _smsGranted = await Permission.sms.isGranted;
     if (mounted) setState(() {});
   }
 
@@ -80,6 +82,9 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
           break;
         case 'sensors':
           _sensorGranted = isGranted;
+          break;
+        case 'sms':
+          _smsGranted = isGranted;
           break;
       }
     });
@@ -311,6 +316,13 @@ class _OnboardingWizardScreenState extends State<OnboardingWizardScreen> {
           subtitle: 'Required to share live location links with contacts and navigate to hospitals.',
           granted: _locGranted,
           onRequest: () => _requestPermission(Permission.location, 'location'),
+        ),
+        _permissionItem(
+          icon: Icons.sms_rounded,
+          title: 'Direct Emergency SMS',
+          subtitle: 'Allows background sending of Google Maps location SMS to your emergency contacts.',
+          granted: _smsGranted,
+          onRequest: () => _requestPermission(Permission.sms, 'sms'),
         ),
         _permissionItem(
           icon: Icons.notifications_active_rounded,

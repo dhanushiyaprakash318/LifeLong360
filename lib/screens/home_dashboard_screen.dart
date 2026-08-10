@@ -19,6 +19,15 @@ import '../ui/dashboard/medication_screen.dart';
 import '../ui/caregiver/caregiver_screen.dart';
 import 'profile_setup_screen.dart';
 import 'sos_countdown_screen.dart';
+import 'sensor_test_screen.dart';
+import 'cpr_assistant_screen.dart';
+import 'symptom_triage_screen.dart';
+import 'medication_tracker_screen.dart';
+import 'medical_id_qr_screen.dart';
+import '../theme/tailwind_theme.dart';
+import '../widgets/react_bits/senior_header.dart';
+import '../widgets/react_bits/senior_sos_button.dart';
+import '../widgets/react_bits/spotlight_card.dart';
 
 class HomeDashboardScreen extends StatefulWidget {
   const HomeDashboardScreen({super.key});
@@ -85,7 +94,13 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
     _load();
     _initBattery();
     _startCheckInTimer();
-    _fallDetector.start(onPossibleFall: () => _startEmergency('fall_detected'));
+    DateTime? _lastFallTrigger;
+    _fallDetector.start(onPossibleFall: () {
+      final now = DateTime.now();
+      if (_lastFallTrigger != null && now.difference(_lastFallTrigger!).inSeconds < 30) return;
+      _lastFallTrigger = now;
+      if (mounted) _startEmergency('fall_detected');
+    });
     _fetchLocationAndHospitals();
     
     // Seed AI chat
@@ -211,11 +226,11 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
   }
 
   void _startEmergency(String type) {
-    if (_profile == null) return;
+    final profile = _profile ?? UserProfile.empty();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
-            SosCountdownScreen(profile: _profile!, emergencyType: type),
+            SosCountdownScreen(profile: profile, emergencyType: type),
       ),
     );
   }
@@ -367,101 +382,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
             children: [
-              // ── Header Row with Accessibility Toggle ─────────────────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  FadeTransition(
-                    opacity: _greetingAnim,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Hi,',
-                          style: TextStyle(
-                            color: _elderMode ? Colors.white70 : AppColors.textSecondary,
-                            fontSize: _elderMode ? 18 : 14,
-                            fontWeight: _elderMode ? FontWeight.bold : FontWeight.normal,
-                          ),
-                        ),
-                        Text(
-                          name,
-                          style: TextStyle(
-                            fontSize: _elderMode ? 32 : 26,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            if (_profile?.bloodGroup.isNotEmpty == true)
-                              Container(
-                                margin: const EdgeInsets.only(top: 4, right: 6),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: _elderMode ? 12 : 8,
-                                  vertical: _elderMode ? 5 : 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.dangerGlow,
-                                  borderRadius: BorderRadius.circular(AppRadii.pill),
-                                  border: _elderMode
-                                      ? Border.all(color: AppColors.danger, width: 2)
-                                      : null,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.bloodtype,
-                                        color: AppColors.danger, size: 12),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      _profile!.bloodGroup,
-                                      style: TextStyle(
-                                          color: AppColors.danger,
-                                          fontSize: _elderMode ? 14 : 11,
-                                          fontWeight: FontWeight.w900),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: _buildBatteryWidget(),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      // Elder mode toggle in header
-                      IconButton(
-                        onPressed: _toggleElderMode,
-                        icon: Icon(
-                          _elderMode ? Icons.accessibility_new_rounded : Icons.accessibility_new_outlined,
-                          size: _elderMode ? 32 : 26,
-                        ),
-                        color: _elderMode ? AppColors.safe : AppColors.textSecondary,
-                        tooltip: 'Toggle Accessibility Mode',
-                      ),
-                      const SizedBox(width: 4),
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => const ProfileSetupScreen()),
-                        ),
-                        child: CircleAvatar(
-                          radius: _elderMode ? 24 : 20,
-                          backgroundColor: AppColors.bgCard,
-                          child: Icon(Icons.person_outline_rounded,
-                              color: AppColors.safe, size: _elderMode ? 26 : 22),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              // ── Tailwind & React Bits Senior Header ─────────────────────────
+              SeniorHeader(
+                userName: name,
+                seniorMode: _elderMode,
+                onSeniorModeChanged: (val) => setState(() => _elderMode = val),
               ),
+              const SizedBox(height: 16),
+
 
               const SizedBox(height: 16),
 
@@ -490,21 +418,132 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                   ),
                 ),
 
-              // ── SOS Button ──────────────────────────────────────────────
+              // ── Senior Pulsating SOS Button ──────────────────────────────────────────────
               Center(
-                child: Container(
-                  padding: EdgeInsets.all(_elderMode ? 8 : 0),
-                  decoration: _elderMode
-                      ? BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.danger, width: 4),
-                        )
-                      : null,
-                  child: PulseSosButton(
-                      onTriggered: () => _startEmergency('manual')),
+                child: SeniorSosButton(
+                  seniorMode: _elderMode,
+                  onTriggered: () => _startEmergency('manual'),
                 ),
               ),
-              const SizedBox(height: 8),
+
+
+              const SizedBox(height: 20),
+
+              // ── PROMINENT TOP EMERGENCY QUICK FEATURE BAR ─────────────────
+              GlassCard(
+                tint: AppColors.safe.withValues(alpha: 0.1),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.shield_rounded, color: AppColors.safe, size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          'EMERGENCY ASSISTANT & SENSORS',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const CprAssistantScreen()),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.danger,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              elevation: 3,
+                            ),
+                            icon: const Icon(Icons.record_voice_over, size: 16),
+                            label: const Text(
+                              'Spoken CPR',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const SensorTestScreen()),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.amberInfo,
+                              foregroundColor: Colors.black,
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              elevation: 3,
+                            ),
+                            icon: const Icon(Icons.sensors, size: 16),
+                            label: const Text(
+                              'Sensor Test',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const SymptomTriageScreen()),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF0891B2),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              elevation: 3,
+                            ),
+                            icon: const Icon(Icons.health_and_safety_rounded, size: 16),
+                            label: const Text(
+                              'Symptom Check',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const MedicalIdQrScreen()),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF16A34A),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              elevation: 3,
+                            ),
+                            icon: const Icon(Icons.qr_code_rounded, size: 16),
+                            label: const Text(
+                              'Medical ID QR',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
               Center(
                 child: Text(
                   _elderMode
@@ -652,6 +691,46 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                       MaterialPageRoute(builder: (_) => const IncidentHistoryScreen()),
                     ),
                   ),
+                  _QuickTile(
+                    icon: Icons.sensors_rounded,
+                    label: 'Sensor Test',
+                    sublabel: 'Accel + Gyro live',
+                    color: AppColors.safe,
+                    elderMode: _elderMode,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SensorTestScreen()),
+                    ),
+                  ),
+                  _QuickTile(
+                    icon: Icons.health_and_safety_rounded,
+                    label: 'Symptom Check',
+                    sublabel: 'AI triage & advice',
+                    color: const Color(0xFF0891B2),
+                    elderMode: _elderMode,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SymptomTriageScreen()),
+                    ),
+                  ),
+                  _QuickTile(
+                    icon: Icons.medication_liquid_rounded,
+                    label: 'Med Tracker',
+                    sublabel: 'Dose reminders',
+                    color: const Color(0xFF7C3AED),
+                    elderMode: _elderMode,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MedicationTrackerScreen()),
+                    ),
+                  ),
+                  _QuickTile(
+                    icon: Icons.qr_code_rounded,
+                    label: 'Medical ID',
+                    sublabel: 'QR emergency card',
+                    color: const Color(0xFF16A34A),
+                    elderMode: _elderMode,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const MedicalIdQrScreen()),
+                    ),
+                  ),
                 ],
               ),
 
@@ -715,11 +794,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                                     decoration: const BoxDecoration(color: AppColors.safe, shape: BoxShape.circle),
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    'Caregiver linked & watching',
-                                    style: TextStyle(
-                                      color: _elderMode ? Colors.white70 : AppColors.textSecondary,
-                                      fontSize: _elderMode ? 14 : 12,
+                                  Expanded(
+                                    child: Text(
+                                      'Caregiver linked & watching',
+                                      style: TextStyle(
+                                        color: _elderMode ? Colors.white70 : AppColors.textSecondary,
+                                        fontSize: _elderMode ? 14 : 12,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 ],
@@ -728,13 +810,16 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                           ),
                         ),
                         if (_currentPosition != null)
-                          Text(
-                            '🛰️ L1: ${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}',
-                            style: TextStyle(
-                              color: AppColors.safe,
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.w900,
-                              fontSize: _elderMode ? 13 : 11,
+                          Flexible(
+                            child: Text(
+                              '🛰️ L1: ${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}',
+                              style: TextStyle(
+                                color: AppColors.safe,
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.w900,
+                                fontSize: _elderMode ? 13 : 11,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           )
                         else
@@ -1098,20 +1183,40 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                     ]),
 
                     const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => const FirstAidScreen())),
-                      icon: const Icon(Icons.medical_services_outlined,
-                          size: 14, color: AppColors.safe),
-                      label: Text(
-                        'Open full first-aid guide',
-                        style: TextStyle(
-                          color: AppColors.safe,
-                          fontSize: _elderMode ? 15 : 13,
-                          fontWeight: _elderMode ? FontWeight.bold : FontWeight.normal,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const CprAssistantScreen()),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.danger,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          ),
+                          icon: const Icon(Icons.record_voice_over, size: 16),
+                          label: const Text('Spoken CPR Assistant & 110 BPM Beat',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                         ),
-                      ),
+                        TextButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => const FirstAidScreen())),
+                          icon: const Icon(Icons.medical_services_outlined,
+                              size: 14, color: AppColors.safe),
+                          label: Text(
+                            'Open full first-aid guide',
+                            style: TextStyle(
+                              color: AppColors.safe,
+                              fontSize: _elderMode ? 15 : 13,
+                              fontWeight: _elderMode ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

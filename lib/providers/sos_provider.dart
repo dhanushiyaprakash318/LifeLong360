@@ -8,6 +8,7 @@ import '../services/speech_service.dart';
 import '../services/sms_service.dart';
 import '../services/notification_service.dart';
 import '../services/firestore_service.dart';
+import '../services/alert_service.dart';
 import '../models/incident_log.dart';
 import '../models/contact.dart';
 import '../models/user_profile.dart' hide EmergencyContact;
@@ -19,6 +20,7 @@ class SosProvider extends ChangeNotifier {
   final SmsService _smsService = SmsService();
   final NotificationService _notificationService = NotificationService();
   final FirestoreService _firestoreService = FirestoreService();
+  final AlertService _alertService = AlertService();
 
   SosState _state = SosState.idle;
   SosState get state => _state;
@@ -60,9 +62,13 @@ class SosProvider extends ChangeNotifier {
         _speechService.startListening((text) {
           final lower = text.toLowerCase();
           if (lower.contains('help') ||
+              lower.contains('help me') ||
               lower.contains('emergency') ||
               lower.contains('ambulance') ||
               lower.contains('danger') ||
+              lower.contains('save me') ||
+              lower.contains('call emergency') ||
+              lower.contains('accident') ||
               lower.contains('sos')) {
             startCountdown(triggerType: 'voice');
           }
@@ -112,9 +118,6 @@ class SosProvider extends ChangeNotifier {
     UserProfile? profile;
     if (uid != null) {
       profile = await _firestoreService.getUserProfile(uid);
-      if (profile != null) {
-        await _firestoreService.updateUserProfile(profile.copyWith(isEmergency: true));
-      }
     }
 
     // Fetch location
@@ -124,6 +127,15 @@ class SosProvider extends ChangeNotifier {
       );
       _lat = position.latitude;
       _lng = position.longitude;
+
+      if (uid != null && profile != null) {
+        final updated = profile.copyWith(
+          isEmergency: true,
+          latitude: _lat,
+          longitude: _lng,
+        );
+        await _firestoreService.updateUserProfile(updated);
+      }
 
       // Reverse geocode — not supported on web
       if (!kIsWeb) {
@@ -192,7 +204,7 @@ class SosProvider extends ChangeNotifier {
       address: _address.isNotEmpty ? _address : 'Location unavailable',
     );
 
-    // Send SMS to each contact
+    // Send SMS with location to each contact
     await _smsService.sendSosAlerts(
       contacts: _contactsNotified,
       userName: profile.name,
@@ -202,6 +214,12 @@ class SosProvider extends ChangeNotifier {
       bloodGroup: profile.bloodGroup,
       medicalConditions: profile.medicalConditions,
     );
+
+    // Place phone call to primary emergency contact
+    // (SMS was already sent above — no locationMessage needed here)
+    if (_contactsNotified.isNotEmpty && _contactsNotified.first.phone.isNotEmpty) {
+      await _alertService.makeEmergencyCall(_contactsNotified.first.phone);
+    }
 
     // Log incident
     final incident = IncidentLog(

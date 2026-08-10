@@ -4,6 +4,18 @@
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>LifeLine 360 needs location access to pinpoint and share your live location in an emergency.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>LifeLine 360 requires microphone access to listen for voice commands such as "help me".</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>LifeLine 360 requires speech recognition to understand "help me" emergency triggers.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>LifeLine 360 requires camera access to allow profile photo updates and emergency evidence capture.</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+		<string>smsto</string>
+		<string>https</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

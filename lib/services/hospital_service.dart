@@ -37,11 +37,19 @@ class HospitalService {
 out center;
 ''';
 
-    final url = Uri.parse(
-        'https://overpass-api.de/api/interpreter?data=${Uri.encodeComponent(query)}');
+    final url = Uri.parse('https://overpass-api.de/api/interpreter');
 
     try {
-      final response = await http.get(url).timeout(const Duration(seconds: 30));
+      // Use POST so the query body isn't URL-length-limited (avoids 406 errors)
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json',
+        },
+        body: 'data=${Uri.encodeComponent(query)}',
+      ).timeout(const Duration(seconds: 30));
+
       if (response.statusCode != 200) {
         debugPrint('Overpass API error: ${response.statusCode}');
         return _mockHospitals(lat, lng);

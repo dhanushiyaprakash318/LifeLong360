@@ -1,99 +1,103 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
 
-/// Hold-to-trigger (not tap) so a pocket touch can't fire an emergency.
-/// Idle "breathing" pulse + a fill-ring while holding.
+/// Rock-solid SOS Button: Single Tap or Hold triggers immediately.
 class PulseSosButton extends StatefulWidget {
   final VoidCallback onTriggered;
-  final Duration holdDuration;
 
   const PulseSosButton({
     super.key,
     required this.onTriggered,
-    this.holdDuration = const Duration(milliseconds: 900),
   });
 
   @override
   State<PulseSosButton> createState() => _PulseSosButtonState();
 }
 
-class _PulseSosButtonState extends State<PulseSosButton> with TickerProviderStateMixin {
-  late final AnimationController _idlePulse =
-      AnimationController(vsync: this, duration: const Duration(seconds: 2))..repeat(reverse: true);
-  late final AnimationController _holdController =
-      AnimationController(vsync: this, duration: widget.holdDuration);
+class _PulseSosButtonState extends State<PulseSosButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _idlePulse = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  )..repeat(reverse: true);
 
-  @override
-  void initState() {
-    super.initState();
-    _holdController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        widget.onTriggered();
-        _holdController.reset();
-      }
-    });
+  bool _isPressed = false;
+
+  void _handleTrigger() {
+    HapticFeedback.heavyImpact();
+    widget.onTriggered();
   }
 
   @override
   void dispose() {
     _idlePulse.dispose();
-    _holdController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onLongPressStart: (_) => _holdController.forward(),
-      onLongPressEnd: (_) => _holdController.reverse(),
-      onLongPressCancel: () => _holdController.reverse(),
+    return InkWell(
+      onTap: _handleTrigger,
+      onLongPress: _handleTrigger,
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapCancel: () => setState(() => _isPressed = false),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      borderRadius: BorderRadius.circular(100),
       child: SizedBox(
-        width: 220,
-        height: 220,
+        width: 190,
+        height: 190,
         child: AnimatedBuilder(
-          animation: Listenable.merge([_idlePulse, _holdController]),
+          animation: _idlePulse,
           builder: (context, _) {
-            final idle = 0.85 + (_idlePulse.value * 0.15);
+            final idle = 0.88 + (_idlePulse.value * 0.12);
             return Stack(
               alignment: Alignment.center,
               children: [
+                // Outer breathing glow ring
                 Transform.scale(
-                  scale: idle,
+                  scale: _isPressed ? 1.08 : idle,
                   child: Container(
-                    width: 220, height: 220,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.dangerGlow),
+                    width: 190,
+                    height: 190,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _isPressed
+                          ? AppColors.danger.withValues(alpha: 0.4)
+                          : AppColors.dangerGlow,
+                    ),
                   ),
                 ),
-                Transform.scale(
-                  scale: 0.9 + (_idlePulse.value * 0.08),
-                  child: Container(
-                    width: 180, height: 180,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.danger.withOpacity(0.18)),
-                  ),
-                ),
-                SizedBox(
-                  width: 160, height: 160,
-                  child: CircularProgressIndicator(
-                    value: _holdController.value == 0 ? null : _holdController.value,
-                    strokeWidth: 5,
-                    backgroundColor: Colors.transparent,
-                    valueColor: const AlwaysStoppedAnimation(Colors.white),
-                  ),
-                ),
-                Container(
-                  width: 148, height: 148,
-                  decoration: const BoxDecoration(
+                // Inner button surface
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 100),
+                  width: _isPressed ? 152 : 144,
+                  height: _isPressed ? 152 : 144,
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: AppColors.dangerGradient,
-                    boxShadow: [BoxShadow(color: AppColors.dangerGlow, blurRadius: 30, spreadRadius: 4)],
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.dangerGlow,
+                        blurRadius: _isPressed ? 35 : 20,
+                        spreadRadius: _isPressed ? 6 : 2,
+                      ),
+                    ],
                   ),
                   child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.sos_rounded, color: Colors.white, size: 40),
-                      SizedBox(height: 4),
-                      Text('HOLD FOR SOS',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: 1.1)),
+                      Icon(Icons.sos_rounded, color: Colors.white, size: 48),
+                      SizedBox(height: 2),
+                      Text(
+                        'PRESS FOR SOS',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
                     ],
                   ),
                 ),
